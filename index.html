@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Такси ЦРМ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ac:#6A4CE0;--acl:#EFEBFD;--ink:#16141F;--mut:#6E6A7C;--ln:#E7E4EF;--bg:#fff;--soft:#F6F5FA;--ok:#1F8A5B;--okl:#E4F5EC;--bad:#C2412D;--badl:#FBEAE6;--warn:#9A6200;--warnl:#FFF3DA}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Onest,system-ui,-apple-system,sans-serif;padding-bottom:78px}
+h1{font-size:22px;margin:0;font-weight:700}h2{font-size:17px;margin:18px 0 8px;font-weight:700}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ib{border:0;background:var(--soft);width:42px;height:42px;border-radius:12px;font-size:20px;color:var(--ink)}
+.card{background:var(--soft);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.lbl{font-size:13px;color:var(--mut)}
+.big{font-size:34px;font-weight:700;line-height:1.1;white-space:nowrap}
+.mid{font-size:20px;font-weight:700;white-space:nowrap}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g2 .card,.g3 .card{margin:0}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:16px;background:var(--ac);color:#fff;margin:8px 0}
+.btn.sec{background:var(--acl);color:var(--ac)}.btn.del{background:var(--badl);color:var(--bad)}
+.now{border-radius:16px;padding:12px 16px;margin-bottom:10px;font-weight:500}
+.now.peak{background:var(--okl);color:var(--ok)}.now.norm{background:var(--warnl);color:var(--warn)}.now.calm{background:var(--soft);color:var(--mut)}
+.now small{display:block;font-weight:400;opacity:.85}
+.tip{display:flex;gap:10px;padding:12px 14px;border:1px solid var(--ln);border-radius:14px;margin-bottom:8px}
+.tip i{font-size:22px;color:var(--ac);flex:none}
+.tip.w i{color:var(--warn)}.tip.b i{color:var(--bad)}.tip.o i{color:var(--ok)}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--ln);padding:8px 0}
+label.f span{color:var(--mut);font-size:14px}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--ln);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink);width:130px;text-align:right}
+textarea{width:100%;text-align:left;min-height:60px}
+input:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--ln);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.nav button{flex:1;border:0;background:none;font:inherit;font-size:11px;color:var(--mut);padding:4px;min-height:48px}
+.nav button i{display:block;font-size:23px}.nav button.on{color:var(--ac)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--ln)}
+.row b{white-space:nowrap}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:10px;font:inherit;font-weight:500;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0001}
+.bar{display:grid;grid-template-columns:30px minmax(0,1fr) 80px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar div{height:12px;border-radius:6px;background:var(--ac)}
+.bar span:last-child{text-align:right;white-space:nowrap}
+.plan{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.plan.today{background:var(--acl);border-radius:12px;padding:10px;border:0}
+.plan b{font-size:16px}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.sum{font-size:14px;color:var(--mut);margin:-4px 0 10px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="empty">Загружаю…</p></div>
+<nav class="nav" id="nav">
+<button data-s="home"><i class="ti ti-home"></i>Главная</button>
+<button data-s="log"><i class="ti ti-list-details"></i>Журнал</button>
+<button data-s="stats"><i class="ti ti-chart-bar"></i>Итоги</button>
+<button data-s="plan"><i class="ti ti-calendar-time"></i>План</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+{
+const tg = window.Telegram && Telegram.WebApp;
+const inTg = !!(tg && tg.initData);
+if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#ffffff'); tg.setBackgroundColor('#ffffff'); } catch (e) {} }
+const cloudOk = () => { try { return inTg && tg.CloudStorage && tg.isVersionAtLeast('6.9'); } catch (e) { return false; } };
+const DEF = { rent: 1750, comm: 0, goal: 0, rentOff: true, gas: 0, food: 0 };
+const S = { screen: 'home', shifts: [], cfg: { ...DEF }, live: null, edit: null, per: 'week', confirmDel: false };
+const DN = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rub = n => Math.round(n || 0).toLocaleString('ru-RU') + ' ₽';
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const nice = s => { const d = parseD(s); return d.getDate() + ' ' + MON[d.getMonth()] + ', ' + DN[d.getDay()].toLowerCase(); };
+const hfmt = h => (Math.round(h * 10) / 10).toLocaleString('ru-RU') + ' ч';
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
+const haptic = () => { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} };
+
+/* ---------- хранение ---------- */
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const cget = keys => new Promise(res => { try { tg.CloudStorage.getItems(keys, (e, v) => res(e ? null : v)); } catch (e) { res(null); } });
+const ckeys = () => new Promise(res => { try { tg.CloudStorage.getKeys((e, v) => res(e ? null : v)); } catch (e) { res(null); } });
+const cset = (k, v) => new Promise(res => { try { tg.CloudStorage.setItem(k, v, (e, ok) => res(!e && ok)); } catch (e) { res(false); } });
+const cdel = k => new Promise(res => { try { tg.CloudStorage.removeItem(k, (e, ok) => res(!e && ok)); } catch (e) { res(false); } });
+function cacheLocal() { LS.set('tx_shifts', S.shifts); LS.set('tx_cfg', S.cfg); LS.set('tx_live', S.live); }
+async function load() {
+  S.shifts = LS.get('tx_shifts') || []; S.cfg = { ...DEF, ...(LS.get('tx_cfg') || {}) }; S.live = LS.get('tx_live');
+  if (!cloudOk()) return;
+  const keys = await ckeys(); if (!keys) return;
+  const out = {}; for (let i = 0; i < keys.length; i += 50) { const part = await cget(keys.slice(i, i + 50)); if (!part) return; Object.assign(out, part); }
+  const pending = S.shifts.filter(s => s.pend);
+  const list = [];
+  for (const k of keys) { if (!k.startsWith('s_')) continue; try { list.push(JSON.parse(out[k])); } catch (e) {} }
+  for (const p of pending) { const i = list.findIndex(x => x.id === p.id); if (i < 0) list.push(p); else if ((p.u || 0) > (list[i].u || 0)) list[i] = p; }
+  S.shifts = list;
+  try { if (out.cfg) S.cfg = { ...DEF, ...JSON.parse(out.cfg) }; } catch (e) {}
+  try { S.live = out.live ? JSON.parse(out.live) : null; } catch (e) {}
+  for (const p of pending) await saveShift(p, true);
+  cacheLocal();
+}
+async function saveShift(s, quiet) {
+  s.u = Date.now(); delete s.pend;
+  const i = S.shifts.findIndex(x => x.id === s.id); if (i < 0) S.shifts.push(s); else S.shifts[i] = s;
+  if (cloudOk()) { const ok = await cset('s_' + s.id, JSON.stringify(s)); if (!ok) { s.pend = 1; if (!quiet) toast('Сохранил на телефоне, отправлю в облако позже'); } }
+  cacheLocal();
+}
+async function delShift(id) { S.shifts = S.shifts.filter(x => x.id !== id); if (cloudOk()) await cdel('s_' + id); cacheLocal(); }
+async function saveCfg() { cacheLocal(); if (cloudOk()) await cset('cfg', JSON.stringify(S.cfg)); }
+async function saveLive() { cacheLocal(); if (cloudOk()) { if (S.live) await cset('live', JSON.stringify(S.live)); else await cdel('live'); } }
+
+/* ---------- расчёты ---------- */
+function hours(s) { if (!s.st || !s.en) return 0; const [a, b] = s.st.split(':').map(Number), [c, d] = s.en.split(':').map(Number); let m = c * 60 + d - (a * 60 + b); if (m <= 0) m += 1440; return Math.max(0, (m - num(s.br)) / 60); }
+function calc(s) {
+  const gross = num(s.inc) * (1 - num(S.cfg.comm) / 100) + num(s.tip);
+  const cost = num(s.rent) + num(s.gas) + num(s.food) + num(s.wash) + num(s.other);
+  return { gross, cost, net: gross - cost, h: hours(s) };
+}
+function range(per) {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  if (per === 'week') { const f = new Date(t); f.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return [f, t]; }
+  if (per === 'month') return [new Date(t.getFullYear(), t.getMonth(), 1), t];
+  const first = S.shifts.map(s => s.d).sort()[0]; return [first ? parseD(first) : t, t];
+}
+function agg(list, from, to) {
+  const r = { gross: 0, cost: 0, net: 0, h: 0, trips: 0, km: 0, n: 0, gas: 0, rent: 0, food: 0, wash: 0, other: 0, offRent: 0 };
+  const days = new Set();
+  for (const s of list) { const c = calc(s); r.gross += c.gross; r.cost += c.cost; r.net += c.net; r.h += c.h; r.trips += num(s.trips); r.km += num(s.km); r.n++; for (const k of ['gas', 'rent', 'food', 'wash', 'other']) r[k] += num(s[k]); days.add(s.d); }
+  if (S.cfg.rentOff && from && list.length) { const first = list.map(s => s.d).sort()[0]; const d = new Date(Math.max(from, parseD(first))); while (d < to) { if (!days.has(ymd(d))) r.offRent += num(S.cfg.rent); d.setDate(d.getDate() + 1); } r.cost += r.offRent; r.net -= r.offRent; r.rent += r.offRent; }
+  return r;
+}
+const inRange = (s, f, t) => { const d = parseD(s.d); return d >= f && d <= t; };
+
+/* спрос по времени: общая картина для Яндекс Такси в большом городе, уточняется по своим сменам */
+function demand(d) {
+  const w = d.getDay(), h = d.getHours() + d.getMinutes() / 60;
+  const fri = w === 5, sat = w === 6, sun = w === 0, night = h >= 22 || h < 4;
+  if ((fri || sat) && night) return ['peak', 'Ночь выходных — дорогие заказы', 'Бары, клубы, гости. До 3–4 утра'];
+  if (sun && h < 4) return ['peak', 'Ночь с субботы — ещё есть заказы', 'После 4 утра станет тихо'];
+  if (!sun && !sat && h >= 6.5 && h < 10) return ['peak', 'Утренний час пик', 'Едут на работу, держись у спальных районов'];
+  if (!sun && !sat && h >= 16.5 && h < 20.5) return ['peak', 'Вечерний час пик', 'Едут домой из центра и бизнес-районов'];
+  if (sun && h >= 15 && h < 22) return ['peak', 'Воскресный вечер', 'Возвращаются из гостей, вокзалы и аэропорт'];
+  if (sat && h >= 12 && h < 22) return ['norm', 'Суббота — ровный спрос', 'ТЦ, рынки, гости'];
+  if (h >= 11 && h < 15.5) return ['calm', 'Тихое время', 'Хорошее время пообедать, отдохнуть или побыть дома'];
+  if (h >= 4 && h < 6.5) return ['calm', 'Ночь — заказов мало', 'Лучше выспаться перед утренним пиком'];
+  return ['norm', 'Обычный спрос', 'Работай рядом с центром или ТЦ'];
+}
+const PLAN = [
+  [1, 'Пн', '6:30–11:00 и 15:30–21:30', 'днём перерыв'], [2, 'Вт', 'Выходной', 'самый тихий день — отдых и время с женой'],
+  [3, 'Ср', '6:30–11:00 и 15:30–21:30', 'днём перерыв'], [4, 'Чт', '6:30–11:00 и 15:30–21:30', 'днём перерыв'],
+  [5, 'Пт', '15:00–03:00', 'вечер и ночь — самые дорогие часы'], [6, 'Сб', '18:00–04:00', 'выспись днём'],
+  [0, 'Вс', '14:00–23:00', 'возвращаются из гостей, вокзалы']
+];
+
+/* ---------- советник ---------- */
+function tips() {
+  const out = [], L = S.shifts.filter(s => calc(s).h > 0);
+  const now = new Date(), dm = demand(now);
+  if (S.live) { const h = (Date.now() - S.live.t) / 3.6e6; if (h >= 11) out.push(['b', 'ti-zzz', 'Ты в смене уже ' + hfmt(h) + '. Усталость — главная причина аварий. Сделай перерыв 20–30 минут.']); }
+  if (dm[0] === 'calm' && S.live) out.push(['', 'ti-coffee', 'Сейчас тихо. Не катайся пустым — это жжёт газ. Встань у ТЦ или пообедай.']);
+  if (L.length < 3) { out.push(['', 'ti-info-circle', 'Запиши хотя бы 3 смены — и я начну считать твой реальный доход в час, лучшие дни и за сколько отбивается аренда.']); return out; }
+  const all = agg(L), gph = all.gross / all.h, avgCost = all.cost / all.n;
+  out.push(['o', 'ti-clock-dollar', 'Аренда, газ и еда отбиваются примерно за ' + hfmt(avgCost / gph) + ' работы. Всё, что после, — твоё (' + rub(gph) + ' в час до расходов).']);
+  const byDay = {}; for (const s of L) { const w = parseD(s.d).getDay(), c = calc(s); (byDay[w] = byDay[w] || { net: 0, h: 0 }); byDay[w].net += c.net; byDay[w].h += c.h; }
+  const ds = Object.entries(byDay).filter(([, v]) => v.h > 0).map(([w, v]) => [w, v.net / v.h]).sort((a, b) => b[1] - a[1]);
+  if (ds.length >= 3) out.push(['', 'ti-trophy', 'Лучший день у тебя — ' + DN[ds[0][0]] + ' (' + rub(ds[0][1]) + '/ч чистыми), худший — ' + DN[ds[ds.length - 1][0]] + ' (' + rub(ds[ds.length - 1][1]) + '/ч). Выходной ставь на худший.']);
+  const gasShare = all.gas / Math.max(1, all.gross);
+  if (gasShare > 0.18) out.push(['w', 'ti-gas-station', 'На газ уходит ' + Math.round(gasShare * 100) + '% выручки — многовато. Меньше холостого пробега: жди заказ на месте, а не катайся.']);
+  if (all.km > 0) out.push(['', 'ti-road', 'Ты зарабатываешь ' + rub(all.gross / all.km) + ' с километра. Следи, чтобы эта цифра не падала — иначе берёшь слишком далёкие подачи.']);
+  const longS = L.filter(s => calc(s).h > 11), shortS = L.filter(s => calc(s).h <= 11);
+  if (longS.length >= 2 && shortS.length >= 2) { const a = agg(longS), b = agg(shortS), la = a.net / a.h, lb = b.net / b.h; out.push([la < lb ? 'w' : 'o', 'ti-hourglass', la < lb ? 'В длинных сменах (больше 11 ч) ты делаешь ' + rub(la) + '/ч, а в обычных ' + rub(lb) + '/ч. Последние часы почти не окупаются — лучше выспаться.' : 'Длинные смены у тебя окупаются: ' + rub(la) + '/ч против ' + rub(lb) + '/ч. Но не забывай про отдых.']); }
+  const [f, t] = range('week'), wk = agg(L.filter(s => inRange(s, f, t)), f, t);
+  if (wk.offRent > 0) out.push(['w', 'ti-calendar-off', 'Выходные на этой неделе стоили ' + rub(wk.offRent) + ' аренды. Помни: день без работы — это минус, а не ноль.']);
+  if (num(S.cfg.goal) > 0) { const days = (t - f) / 864e5 + 1, need = num(S.cfg.goal) * days; out.push([wk.net >= need ? 'o' : 'w', 'ti-target', 'Цель на неделю к сегодняшнему дню: ' + rub(need) + '. У тебя ' + rub(wk.net) + (wk.net >= need ? ' — идёшь с опережением.' : ' — не хватает ' + rub(need - wk.net) + '.')]); }
+  return out;
+}
+function report() {
+  const L = S.shifts.slice().sort((a, b) => a.d < b.d ? -1 : 1), [f, t] = range('all'), a = agg(L, f, t);
+  const lines = ['Мой отчёт по такси (Яндекс, эконом, газ). Аренда ' + rub(S.cfg.rent) + '/сутки.', 'Всего смен: ' + a.n + ', часов: ' + hfmt(a.h) + ', выручка: ' + rub(a.gross) + ', расходы: ' + rub(a.cost) + ', чистыми: ' + rub(a.net) + '.', 'По сменам (дата, день, время, часы, выручка, газ, чистыми, поездок, км):'];
+  for (const s of L.slice(-40)) { const c = calc(s); lines.push(s.d + ' ' + DN[parseD(s.d).getDay()] + ' ' + (s.st || '') + '–' + (s.en || '') + ', ' + hfmt(c.h) + ', ' + rub(c.gross) + ', газ ' + rub(s.gas) + ', чист ' + rub(c.net) + ', ' + num(s.trips) + ' п, ' + num(s.km) + ' км' + (s.note ? ' (' + s.note + ')' : '')); }
+  lines.push('Дай советы: когда лучше работать, где теряю деньги, что поменять.');
+  return lines.join('\n');
+}
+
+/* ---------- экраны ---------- */
+function home() {
+  const now = new Date(), dm = demand(now), today = ymd(now);
+  const td = agg(S.shifts.filter(s => s.d === today));
+  const [f, t] = range('week'), wk = agg(S.shifts.filter(s => inRange(s, f, t)), f, t);
+  const name = inTg && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : '';
+  let live = '';
+  if (S.live) { const h = (Date.now() - S.live.t) / 3.6e6; live = `<div class="card" style="background:var(--acl)"><div class="lbl">В смене с ${esc(S.live.st)}</div><div class="big" style="color:var(--ac)">${hfmt(h)}</div></div><button class="btn" data-a="end">Закончить смену</button>`; }
+  else live = `<button class="btn" data-a="start"><i class="ti ti-player-play"></i> Начать смену</button>`;
+  return `<div class="top"><h1>${name ? 'Привет, ' + esc(name) : 'Такси ЦРМ'}</h1><button class="ib" data-a="cfg" aria-label="Настройки"><i class="ti ti-settings"></i></button></div>
+  <div class="now ${dm[0]}">${esc(dm[1])}<small>${esc(dm[2])}</small></div>
+  ${live}
+  <div class="card"><div class="lbl">Сегодня чистыми</div><div class="big ${td.net < 0 ? 'neg' : ''}">${rub(td.net)}</div><div class="lbl">${td.n ? 'выручка ' + rub(td.gross) + ' · расходы ' + rub(td.cost) : 'смен сегодня ещё нет'}</div></div>
+  <div class="g2"><div class="card"><div class="lbl">За неделю</div><div class="mid ${wk.net < 0 ? 'neg' : ''}">${rub(wk.net)}</div></div><div class="card"><div class="lbl">₽ в час чистыми</div><div class="mid">${wk.h ? rub(wk.net / wk.h) : '—'}</div></div></div>
+  <button class="btn sec" data-a="new"><i class="ti ti-plus"></i> Записать смену вручную</button>
+  <h2>Советы</h2>${tips().map(x => `<div class="tip ${x[0]}"><i class="ti ${x[1]}"></i><div>${esc(x[2])}</div></div>`).join('')}
+  <button class="btn sec" data-a="rep"><i class="ti ti-copy"></i> Отчёт для Claude</button>
+  <p class="lbl" id="repHint">Скопирует все цифры одним текстом — вставь мне в чат, и я подробно разберу.</p>`;
+}
+const FIELDS = [['d', 'Дата', 'date'], ['st', 'Начал', 'time'], ['en', 'Закончил', 'time'], ['br', 'Перерывы, мин', 'n'], ['inc', 'Заработок в Таксометре', 'n'], ['tip', 'Чаевые', 'n'], ['trips', 'Поездок', 'n'], ['km', 'Пробег, км', 'n'], ['-', 'Расходы'], ['rent', 'Аренда', 'n'], ['gas', 'Газ', 'n'], ['food', 'Еда', 'n'], ['wash', 'Мойка', 'n'], ['other', 'Другое (штрафы, ремонт)', 'n']];
+function form() {
+  const s = S.edit, isNew = !S.shifts.some(x => x.id === s.id), c = calc(s);
+  return `<div class="top"><h1>${isNew ? 'Новая смена' : 'Смена'}</h1><button class="ib" data-a="back" aria-label="Назад"><i class="ti ti-x"></i></button></div>
+  <form id="frm">${FIELDS.map(([k, l, t]) => k === '-' ? `<h2>${l}</h2>` : `<label class="f"><span>${l}</span><input name="${k}" type="${t === 'n' ? 'text' : t}" ${t === 'n' ? 'inputmode="decimal" placeholder="0"' : ''} value="${esc(s[k] ?? '')}"></label>`).join('')}
+  <h2>Заметка</h2><textarea name="note" placeholder="Где стоял, что было необычного">${esc(s.note || '')}</textarea></form>
+  <div class="card" style="margin-top:12px"><div class="lbl">Чистыми за смену</div><div class="big" id="fnet">${rub(c.net)}</div><div class="lbl" id="fsub"></div></div>
+  <button class="btn" data-a="save">Сохранить</button>
+  ${isNew ? '' : `<button class="btn del" data-a="del">${S.confirmDel ? 'Точно удалить? Нажми ещё раз' : 'Удалить смену'}</button>`}`;
+}
+function log() {
+  if (!S.shifts.length) return `<h1>Журнал</h1><p class="empty">Здесь будут все твои смены. Начни первую на главной.</p>`;
+  const L = S.shifts.slice().sort((a, b) => (b.d + (b.st || '')).localeCompare(a.d + (a.st || '')));
+  return `<div class="top"><h1>Журнал</h1><button class="ib" data-a="new" aria-label="Добавить"><i class="ti ti-plus"></i></button></div>` + L.map(s => { const c = calc(s); return `<div class="row" data-id="${esc(s.id)}"><div><b>${esc(nice(s.d))}</b><div class="lbl">${esc(s.st || '')}${s.en ? '–' + esc(s.en) : ''} · ${hfmt(c.h)} · ${num(s.trips)} поездок${s.pend ? ' · не в облаке' : ''}</div></div><b class="${c.net < 0 ? 'neg' : 'pos'}">${rub(c.net)}</b></div>`; }).join('');
+}
+function stats() {
+  const [f, t] = range(S.per), L = S.shifts.filter(s => inRange(s, f, t)), a = agg(L, f, t);
+  const seg = `<div class="seg">${[['week', 'Неделя'], ['month', 'Месяц'], ['all', 'Всё время']].map(([k, l]) => `<button data-per="${k}" class="${S.per === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (!L.length) return `<h1>Итоги</h1>${seg}<p class="empty">За этот период смен нет.</p>`;
+  const byDay = [1, 2, 3, 4, 5, 6, 0].map(w => { const x = agg(L.filter(s => parseD(s.d).getDay() === w)); return [DN[w], x.h ? x.net / x.h : 0, x.h]; });
+  const mx = Math.max(1, ...byDay.map(x => x[1]));
+  const ex = [['Аренда', a.rent], ['Газ', a.gas], ['Еда', a.food], ['Мойка', a.wash], ['Другое', a.other]].filter(x => x[1] > 0);
+  const exm = Math.max(1, ...ex.map(x => x[1]));
+  return `<h1>Итоги</h1>${seg}
+  <div class="card"><div class="lbl">Чистыми</div><div class="big ${a.net < 0 ? 'neg' : ''}">${rub(a.net)}</div><div class="lbl">выручка ${rub(a.gross)} · расходы ${rub(a.cost)}</div></div>
+  <div class="g3"><div class="card"><div class="lbl">Смен</div><div class="mid">${a.n}</div></div><div class="card"><div class="lbl">Часов</div><div class="mid">${Math.round(a.h)}</div></div><div class="card"><div class="lbl">₽/час</div><div class="mid">${a.h ? Math.round(a.net / a.h) : '—'}</div></div></div>
+  <div class="g3" style="margin-top:8px"><div class="card"><div class="lbl">Поездок</div><div class="mid">${a.trips}</div></div><div class="card"><div class="lbl">₽ с поездки</div><div class="mid">${a.trips ? Math.round(a.gross / a.trips) : '—'}</div></div><div class="card"><div class="lbl">₽ с км</div><div class="mid">${a.km ? Math.round(a.gross / a.km) : '—'}</div></div></div>
+  <h2>Чистыми в час по дням недели</h2>${byDay.map(x => `<div class="bar"><span>${x[0]}</span><div style="width:${x[2] ? Math.max(3, x[1] / mx * 100) : 0}%;${x[1] < 0 ? 'background:var(--bad)' : ''}"></div><span>${x[2] ? rub(x[1]) : '—'}</span></div>`).join('')}
+  <h2>Куда уходят деньги</h2>${ex.map(x => `<div class="bar" style="grid-template-columns:64px minmax(0,1fr) 80px"><span>${x[0]}</span><div style="width:${Math.max(3, x[1] / exm * 100)}%;background:#B9A9F2"></div><span>${rub(x[1])}</span></div>`).join('')}
+  ${a.offRent ? `<p class="sum">В расходах есть ${rub(a.offRent)} аренды за дни без смен.</p>` : ''}`;
+}
+function plan() {
+  const w = new Date().getDay();
+  return `<h1>План недели</h1><p class="sum" style="margin-top:6px">Часы пик для Яндекс Такси. Когда наберётся 2–3 недели смен — подправим под твой город по вкладке «Итоги».</p>` +
+    PLAN.map(p => `<div class="plan ${p[0] === w ? 'today' : ''}"><b>${p[1]}</b><div><b>${p[2]}</b><div class="lbl">${p[3]}</div></div></div>`).join('') +
+    `<h2>Правила</h2><div class="tip"><i class="ti ti-cash"></i><div>День без работы стоит ~${rub(num(S.cfg.rent) + 300)} (аренда и еда) — выходной бери один, в самый тихий день.</div></div>
+    <div class="tip"><i class="ti ti-zzz"></i><div>Больше 12 часов подряд — опасно и плохо окупается. Длинный день дели на два куска с отдыхом днём.</div></div>
+    <div class="tip"><i class="ti ti-cloud-rain"></i><div>Дождь, снег, мороз, праздники, концерты и матчи — спрос и цены растут. В такие дни выходи, даже если по плану отдых.</div></div>
+    <div class="tip"><i class="ti ti-gas-station"></i><div>Заправляйся в тихие часы (11–15), а не в час пик.</div></div>`;
+}
+function cfg() {
+  const c = S.cfg;
+  return `<div class="top"><h1>Настройки</h1><button class="ib" data-a="back" aria-label="Назад"><i class="ti ti-x"></i></button></div>
+  <form id="cfrm">
+  <label class="f"><span>Аренда в сутки, ₽</span><input name="rent" inputmode="decimal" value="${esc(c.rent)}"></label>
+  <label class="f"><span>Аренда идёт и в выходные</span><input name="rentOff" type="checkbox" style="width:24px;height:24px" ${c.rentOff ? 'checked' : ''}></label>
+  <label class="f"><span>Газ за смену по умолчанию, ₽</span><input name="gas" inputmode="decimal" value="${esc(c.gas || '')}" placeholder="0"></label>
+  <label class="f"><span>Еда за смену по умолчанию, ₽</span><input name="food" inputmode="decimal" value="${esc(c.food || '')}" placeholder="0"></label>
+  <label class="f"><span>Комиссия, % (если Таксометр показывает до вычета)</span><input name="comm" inputmode="decimal" value="${esc(c.comm || '')}" placeholder="0"></label>
+  <label class="f"><span>Цель чистыми в день, ₽</span><input name="goal" inputmode="decimal" value="${esc(c.goal || '')}" placeholder="0"></label>
+  </form><button class="btn" data-a="savecfg">Сохранить</button>
+  <p class="lbl">${cloudOk() ? 'Данные хранятся в Telegram и видны на всех твоих устройствах.' : 'Открыто не в Telegram — данные только в этом браузере.'}</p>`;
+}
+function render() {
+  const V = { home, form, log, stats, plan, cfg };
+  $('#app').innerHTML = V[S.screen]();
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.s === S.screen));
+  $('#nav').style.display = S.screen === 'form' || S.screen === 'cfg' ? 'none' : 'flex';
+  try { if (S.screen === 'form' || S.screen === 'cfg') tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {}
+  if (S.screen === 'form') updNet();
+  window.scrollTo(0, 0);
+}
+function go(s) { S.screen = s; S.confirmDel = false; render(); }
+function readForm() { const fd = new FormData($('#frm')); const s = { ...S.edit }; for (const [k, v] of fd.entries()) s[k] = String(v).trim(); return s; }
+function updNet() { const s = readForm(), c = calc(s); $('#fnet').textContent = rub(c.net); $('#fnet').className = 'big ' + (c.net < 0 ? 'neg' : ''); $('#fsub').textContent = (c.h ? hfmt(c.h) + ' · ' + rub(c.h ? c.net / c.h : 0) + ' в час · ' : '') + 'выручка ' + rub(c.gross) + ', расходы ' + rub(c.cost); }
+function newShift(extra) {
+  const today = ymd(new Date()), hasRent = S.shifts.some(s => s.d === today && num(s.rent) > 0);
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: today, rent: hasRent ? '' : S.cfg.rent, gas: S.cfg.gas || '', food: S.cfg.food || '', ...extra };
+}
+async function act(a) {
+  if (a === 'start') { const n = new Date(); S.live = { t: Date.now(), st: hm(n), d: ymd(n) }; await saveLive(); haptic(); toast('Смена началась, удачи на дороге'); render(); }
+  else if (a === 'end') { const n = new Date(); const s = newShift({ d: S.live.d, st: S.live.st, en: hm(n) }); if (S.shifts.some(x => x.d === S.live.d && num(x.rent) > 0)) s.rent = ''; else s.rent = S.cfg.rent; S.edit = s; S.fromLive = true; go('form'); }
+  else if (a === 'new') { S.edit = newShift({}); S.fromLive = false; go('form'); }
+  else if (a === 'back') { go(S.screen === 'cfg' ? 'home' : (S.fromLive || !S.prev ? 'home' : S.prev)); }
+  else if (a === 'save') { const s = readForm(); if (!s.d) { toast('Укажи дату'); return; } S.edit = s; await saveShift(s); if (S.fromLive) { S.live = null; await saveLive(); } haptic(); toast('Смена сохранена'); S.fromLive = false; go('home'); }
+  else if (a === 'del') { if (!S.confirmDel) { S.confirmDel = true; render(); return; } await delShift(S.edit.id); toast('Смена удалена'); go('log'); }
+  else if (a === 'cfg') go('cfg');
+  else if (a === 'savecfg') { const fd = new FormData($('#cfrm')); const c = { ...S.cfg }; for (const k of ['rent', 'gas', 'food', 'comm', 'goal']) c[k] = num(fd.get(k)); c.rentOff = !!fd.get('rentOff'); S.cfg = c; await saveCfg(); toast('Настройки сохранены'); go('home'); }
+  else if (a === 'rep') { const txt = report(); try { await navigator.clipboard.writeText(txt); toast('Отчёт скопирован — вставь его Claude'); } catch (e) { const h = $('#repHint'); h.outerHTML = '<textarea id="repTxt" readonly style="min-height:160px">' + esc(txt) + '</textarea><p class="lbl">Не получилось скопировать само — выдели текст и скопируй.</p>'; const t = $('#repTxt'); t.focus(); t.select(); } }
+}
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-s]'); if (n) { S.prev = n.dataset.s; go(n.dataset.s); return; }
+  const p = e.target.closest('[data-per]'); if (p) { S.per = p.dataset.per; render(); return; }
+  const r = e.target.closest('.row[data-id]'); if (r) { S.edit = { ...S.shifts.find(x => x.id === r.dataset.id) }; S.fromLive = false; S.prev = 'log'; go('form'); return; }
+  const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a);
+});
+document.addEventListener('input', e => { if (e.target.closest('#frm')) updNet(); });
+try { tg.BackButton.onClick(() => act('back')); } catch (e) {}
+setInterval(() => { if (S.screen === 'home' && !document.activeElement.matches('input,textarea')) render(); }, 60000);
+load().then(render, render);
+}
+</script>
+</body>
+</html>
