@@ -202,7 +202,7 @@ function home() {
   const [f, t] = range('week'), wk = agg(S.shifts.filter(s => inRange(s, f, t)), f, t);
   const name = inTg && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : '';
   let live = '';
-  if (S.live) { const h = (Date.now() - S.live.t) / 3.6e6; live = `<div class="card" style="background:var(--acl)"><div class="lbl">В смене с ${esc(S.live.st)}</div><div class="big" style="color:var(--ac)">${hfmt(h)}</div></div><button class="btn" data-a="end">Закончить смену</button>`; }
+  if (S.live) { const h = (Date.now() - S.live.t) / 3.6e6; live = `<div class="card" style="background:var(--acl)"><div class="lbl">В смене с ${esc(S.live.st)}</div><div class="big" style="color:var(--ac)">${hfmt(h)}</div></div><button class="btn" data-a="end">Закончить смену</button><button class="btn del" data-a="cancel">${S.confirmCancel ? 'Точно отменить? Нажми ещё раз' : 'Отменить смену (не записывать)'}</button>`; }
   else live = `<button class="btn" data-a="start"><i class="ti ti-player-play"></i> Начать смену</button>`;
   return `<div class="top"><h1>${name ? 'Привет, ' + esc(name) : 'Такси ЦРМ'}</h1><button class="ib" data-a="cfg" aria-label="Настройки"><i class="ti ti-settings"></i></button></div>
   <div class="now ${dm[0]}">${esc(dm[1])}<small>${esc(dm[2])}</small></div>
@@ -276,7 +276,7 @@ function render() {
   if (S.screen === 'form') updNet();
   window.scrollTo(0, 0);
 }
-function go(s) { S.screen = s; S.confirmDel = false; render(); }
+function go(s) { S.screen = s; S.confirmDel = false; S.confirmCancel = false; render(); }
 function readForm() { const fd = new FormData($('#frm')); const s = { ...S.edit }; for (const [k, v] of fd.entries()) s[k] = String(v).trim(); return s; }
 function updNet() { const s = readForm(), c = calc(s); $('#fnet').textContent = rub(c.net); $('#fnet').className = 'big ' + (c.net < 0 ? 'neg' : ''); $('#fsub').textContent = (c.h ? hfmt(c.h) + ' · ' + rub(c.h ? c.net / c.h : 0) + ' в час · ' : '') + 'выручка ' + rub(c.gross) + ', расходы ' + rub(c.cost); }
 function newShift(extra) {
@@ -286,6 +286,7 @@ function newShift(extra) {
 async function act(a) {
   if (a === 'start') { const n = new Date(); S.live = { t: Date.now(), st: hm(n), d: ymd(n) }; await saveLive(); haptic(); toast('Смена началась, удачи на дороге'); render(); }
   else if (a === 'end') { const n = new Date(); const s = newShift({ d: S.live.d, st: S.live.st, en: hm(n) }); if (S.shifts.some(x => x.d === S.live.d && num(x.rent) > 0)) s.rent = ''; else s.rent = S.cfg.rent; S.edit = s; S.fromLive = true; go('form'); }
+  else if (a === 'cancel') { if (!S.confirmCancel) { S.confirmCancel = true; render(); return; } S.live = null; S.confirmCancel = false; await saveLive(); toast('Смена отменена'); render(); }
   else if (a === 'new') { S.edit = newShift({}); S.fromLive = false; go('form'); }
   else if (a === 'back') { go(S.screen === 'cfg' ? 'home' : (S.fromLive || !S.prev ? 'home' : S.prev)); }
   else if (a === 'save') { const s = readForm(); if (!s.d) { toast('Укажи дату'); return; } S.edit = s; await saveShift(s); if (S.fromLive) { S.live = null; await saveLive(); } haptic(); toast('Смена сохранена'); S.fromLive = false; go('home'); }
