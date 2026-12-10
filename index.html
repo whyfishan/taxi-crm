@@ -123,11 +123,11 @@ async function saveCfg() { cacheLocal(); if (cloudOk()) await cset('cfg', JSON.s
 async function saveLive() { cacheLocal(); if (cloudOk()) { if (S.live) await cset('live', JSON.stringify(S.live)); else await cdel('live'); } }
 
 /* ---------- расчёты ---------- */
-function hours(s) { if (!s.st || !s.en) return 0; const [a, b] = s.st.split(':').map(Number), [c, d] = s.en.split(':').map(Number); let m = c * 60 + d - (a * 60 + b); if (m <= 0) m += 1440; return Math.max(0, (m - num(s.br)) / 60); }
+function hours(s) { if (!s.st || !s.en) return 0; const [a, b] = s.st.split(':').map(Number), [c, d] = s.en.split(':').map(Number); let m = c * 60 + d - (a * 60 + b); if (m <= 0) m += 1440; return Math.max(0, (m - num(s.br) - num(s.idle)) / 60); }
 function calc(s) {
   const gross = num(s.inc) * (1 - num(S.cfg.comm) / 100) + num(s.tip);
   const cost = num(s.rent) + num(s.gas) + num(s.food) + num(s.wash) + num(s.other);
-  return { gross, cost, net: gross - cost, h: hours(s) };
+  return { gross, cost, net: gross - cost, h: hours(s), idle: num(s.idle) / 60 };
 }
 function range(per) {
   const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -136,9 +136,9 @@ function range(per) {
   const first = S.shifts.map(s => s.d).sort()[0]; return [first ? parseD(first) : t, t];
 }
 function agg(list, from, to) {
-  const r = { gross: 0, cost: 0, net: 0, h: 0, trips: 0, km: 0, n: 0, gas: 0, rent: 0, food: 0, wash: 0, other: 0, offRent: 0 };
+  const r = { gross: 0, cost: 0, net: 0, h: 0, trips: 0, km: 0, n: 0, gas: 0, rent: 0, food: 0, wash: 0, other: 0, offRent: 0, idle: 0 };
   const days = new Set();
-  for (const s of list) { const c = calc(s); r.gross += c.gross; r.cost += c.cost; r.net += c.net; r.h += c.h; r.trips += num(s.trips); r.km += num(s.km); r.n++; for (const k of ['gas', 'rent', 'food', 'wash', 'other']) r[k] += num(s[k]); days.add(s.d); }
+  for (const s of list) { const c = calc(s); r.gross += c.gross; r.cost += c.cost; r.net += c.net; r.h += c.h; r.idle += c.idle; r.trips += num(s.trips); r.km += num(s.km); r.n++; for (const k of ['gas', 'rent', 'food', 'wash', 'other']) r[k] += num(s[k]); days.add(s.d); }
   if (S.cfg.rentOff && from && list.length) { const first = list.map(s => s.d).sort()[0]; const d = new Date(Math.max(from, parseD(first))); while (d < to) { if (!days.has(ymd(d))) r.offRent += num(S.cfg.rent); d.setDate(d.getDate() + 1); } r.cost += r.offRent; r.net -= r.offRent; r.rent += r.offRent; }
   return r;
 }
@@ -180,6 +180,7 @@ function tips() {
   const gasShare = all.gas / Math.max(1, all.gross);
   if (gasShare > 0.18) out.push(['w', 'ti-gas-station', 'На газ уходит ' + Math.round(gasShare * 100) + '% выручки — многовато. Меньше холостого пробега: жди заказ на месте, а не катайся.']);
   if (all.km > 0) out.push(['', 'ti-road', 'Ты зарабатываешь ' + rub(all.gross / all.km) + ' с километра. Следи, чтобы эта цифра не падала — иначе берёшь слишком далёкие подачи.']);
+  if (all.idle > 0 && all.idle / (all.h + all.idle) > 0.08) out.push(['w', 'ti-plug-connected-x', 'Простой из-за техники — ' + hfmt(all.idle) + ', это ' + Math.round(all.idle / (all.h + all.idle) * 100) + '% времени на линии (≈' + rub(all.idle * gph) + '). Проверь геолокацию, экономию батареи для Таксометра и зарядку.']);
   const longS = L.filter(s => calc(s).h > 11), shortS = L.filter(s => calc(s).h <= 11);
   if (longS.length >= 2 && shortS.length >= 2) { const a = agg(longS), b = agg(shortS), la = a.net / a.h, lb = b.net / b.h; out.push([la < lb ? 'w' : 'o', 'ti-hourglass', la < lb ? 'В длинных сменах (больше 11 ч) ты делаешь ' + rub(la) + '/ч, а в обычных ' + rub(lb) + '/ч. Последние часы почти не окупаются — лучше выспаться.' : 'Длинные смены у тебя окупаются: ' + rub(la) + '/ч против ' + rub(lb) + '/ч. Но не забывай про отдых.']); }
   const [f, t] = range('week'), wk = agg(L.filter(s => inRange(s, f, t)), f, t);
@@ -189,8 +190,8 @@ function tips() {
 }
 function report() {
   const L = S.shifts.slice().sort((a, b) => a.d < b.d ? -1 : 1), [f, t] = range('all'), a = agg(L, f, t);
-  const lines = ['Мой отчёт по такси (Яндекс, эконом, газ). Аренда ' + rub(S.cfg.rent) + '/сутки.', 'Всего смен: ' + a.n + ', часов: ' + hfmt(a.h) + ', выручка: ' + rub(a.gross) + ', расходы: ' + rub(a.cost) + ', чистыми: ' + rub(a.net) + '.', 'По сменам (дата, день, время, часы, выручка, газ, чистыми, поездок, км):'];
-  for (const s of L.slice(-40)) { const c = calc(s); lines.push(s.d + ' ' + DN[parseD(s.d).getDay()] + ' ' + (s.st || '') + '–' + (s.en || '') + ', ' + hfmt(c.h) + ', ' + rub(c.gross) + ', газ ' + rub(s.gas) + ', чист ' + rub(c.net) + ', ' + num(s.trips) + ' п, ' + num(s.km) + ' км' + (s.note ? ' (' + s.note + ')' : '')); }
+  const lines = ['Мой отчёт по такси (Яндекс, эконом, газ). Аренда ' + rub(S.cfg.rent) + '/сутки.', 'Всего смен: ' + a.n + ', рабочих часов: ' + hfmt(a.h) + (a.idle ? ', простой: ' + hfmt(a.idle) : '') + ', выручка: ' + rub(a.gross) + ', расходы: ' + rub(a.cost) + ', чистыми: ' + rub(a.net) + '.', 'По сменам (дата, день, время, часы, выручка, газ, чистыми, поездок, км):'];
+  for (const s of L.slice(-40)) { const c = calc(s); lines.push(s.d + ' ' + DN[parseD(s.d).getDay()] + ' ' + (s.st || '') + '–' + (s.en || '') + ', ' + hfmt(c.h) + (c.idle ? ' (+ простой ' + hfmt(c.idle) + ')' : '') + ', ' + rub(c.gross) + ', газ ' + rub(s.gas) + ', чист ' + rub(c.net) + ', ' + num(s.trips) + ' п, ' + num(s.km) + ' км' + (s.note ? ' (' + s.note + ')' : '')); }
   lines.push('Дай советы: когда лучше работать, где теряю деньги, что поменять.');
   return lines.join('\n');
 }
@@ -214,7 +215,7 @@ function home() {
   <button class="btn sec" data-a="rep"><i class="ti ti-copy"></i> Отчёт для Claude</button>
   <p class="lbl" id="repHint">Скопирует все цифры одним текстом — вставь мне в чат, и я подробно разберу.</p>`;
 }
-const FIELDS = [['d', 'Дата', 'date'], ['st', 'Начал', 'time'], ['en', 'Закончил', 'time'], ['br', 'Перерывы, мин', 'n'], ['inc', 'Заработок в Таксометре', 'n'], ['tip', 'Чаевые', 'n'], ['trips', 'Поездок', 'n'], ['km', 'Пробег, км', 'n'], ['-', 'Расходы'], ['rent', 'Аренда', 'n'], ['gas', 'Газ', 'n'], ['food', 'Еда', 'n'], ['wash', 'Мойка', 'n'], ['other', 'Другое (штрафы, ремонт)', 'n']];
+const FIELDS = [['d', 'Дата', 'date'], ['st', 'Начал', 'time'], ['en', 'Закончил', 'time'], ['br', 'Перерывы (отдых, еда), мин', 'n'], ['idle', 'Простой (GPS, связь, поломка), мин', 'n'], ['inc', 'Заработок в Таксометре', 'n'], ['tip', 'Чаевые', 'n'], ['trips', 'Поездок', 'n'], ['km', 'Пробег, км', 'n'], ['-', 'Расходы'], ['rent', 'Аренда', 'n'], ['gas', 'Газ', 'n'], ['food', 'Еда', 'n'], ['wash', 'Мойка', 'n'], ['other', 'Другое (штрафы, ремонт)', 'n']];
 function form() {
   const s = S.edit, isNew = !S.shifts.some(x => x.id === s.id), c = calc(s);
   return `<div class="top"><h1>${isNew ? 'Новая смена' : 'Смена'}</h1><button class="ib" data-a="back" aria-label="Назад"><i class="ti ti-x"></i></button></div>
@@ -241,6 +242,7 @@ function stats() {
   <div class="card"><div class="lbl">Чистыми</div><div class="big ${a.net < 0 ? 'neg' : ''}">${rub(a.net)}</div><div class="lbl">выручка ${rub(a.gross)} · расходы ${rub(a.cost)}</div></div>
   <div class="g3"><div class="card"><div class="lbl">Смен</div><div class="mid">${a.n}</div></div><div class="card"><div class="lbl">Часов</div><div class="mid">${Math.round(a.h)}</div></div><div class="card"><div class="lbl">₽/час</div><div class="mid">${a.h ? Math.round(a.net / a.h) : '—'}</div></div></div>
   <div class="g3" style="margin-top:8px"><div class="card"><div class="lbl">Поездок</div><div class="mid">${a.trips}</div></div><div class="card"><div class="lbl">₽ с поездки</div><div class="mid">${a.trips ? Math.round(a.gross / a.trips) : '—'}</div></div><div class="card"><div class="lbl">₽ с км</div><div class="mid">${a.km ? Math.round(a.gross / a.km) : '—'}</div></div></div>
+  ${a.idle ? `<div class="tip w" style="margin-top:10px"><i class="ti ti-alert-triangle"></i><div>Простой (GPS, связь, поломки): <b>${hfmt(a.idle)}</b>. По твоему темпу это примерно <b>${rub(a.h ? a.idle * a.gross / a.h : 0)}</b> недополученной выручки.</div></div>` : ''}
   <h2>Чистыми в час по дням недели</h2>${byDay.map(x => `<div class="bar"><span>${x[0]}</span><div style="width:${x[2] ? Math.max(3, x[1] / mx * 100) : 0}%;${x[1] < 0 ? 'background:var(--bad)' : ''}"></div><span>${x[2] ? rub(x[1]) : '—'}</span></div>`).join('')}
   <h2>Куда уходят деньги</h2>${ex.map(x => `<div class="bar" style="grid-template-columns:64px minmax(0,1fr) 80px"><span>${x[0]}</span><div style="width:${Math.max(3, x[1] / exm * 100)}%;background:#B9A9F2"></div><span>${rub(x[1])}</span></div>`).join('')}
   ${a.offRent ? `<p class="sum">В расходах есть ${rub(a.offRent)} аренды за дни без смен.</p>` : ''}`;
